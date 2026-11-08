@@ -57,6 +57,11 @@ _Avoid_: heatmap（那只是「按日」模式下的呈現方式）、grid
 以顏色深淺呈現 Maturity Bucket 金額高低的到期視圖。
 _Avoid_: calendar、圖表
 
+**Nearby Maturity**（附近到期）:
+以某個 Maturity 為中心、前後各 7 天內的 Deposit。只計已存在的 Deposit，
+不包括正在新增或編輯的那一筆。用來在設定到期日時看出資金是否過度集中。
+_Avoid_: similar deposits、cluster、同類存款
+
 **Intensity Band**（深淺級距）:
 依金額把 Maturity Bucket 分成的等級，由低到高。
 同一年的所有 Bucket 共用同一組級距邊界，切換年份不會改變顏色深淺。

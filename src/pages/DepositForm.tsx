@@ -58,6 +58,8 @@ export default function DepositForm() {
   const recentAmountSuggestions = useMemo(() => recentAmounts(deposits), [deposits]);
   const recentRateSuggestions = useMemo(() => recentRates(deposits), [deposits]);
   const recentPeriodSuggestions = useMemo(() => recentPeriods(deposits), [deposits]);
+  // The nearby-maturity summary must not read an unloaded list as "nothing nearby".
+  const depositsStatus = depositsError ? "error" : searched ? "ready" : "loading";
 
   useEffect(() => {
     void fetchBanks();
@@ -297,6 +299,9 @@ export default function DepositForm() {
           recentAmountSuggestions={recentAmountSuggestions}
           recentRateSuggestions={recentRateSuggestions}
           recentPeriodSuggestions={recentPeriodSuggestions}
+          deposits={deposits}
+          depositsStatus={depositsStatus}
+          excludeDepositId={isEditing ? id : undefined}
         />
 
         <Group mt="md">

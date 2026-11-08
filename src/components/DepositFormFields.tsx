@@ -3,7 +3,8 @@ import { DateInput } from "@mantine/dates";
 import { formatPeriodLabel, PERIOD_UNIT_OPTIONS } from "../lib/period";
 import type { PeriodSuggestion } from "../lib/depositForm";
 import SuggestionChips from "./SuggestionChips";
-import type { Bank } from "../types";
+import NearbyMaturityField, { type NearbyMaturityStatus } from "./NearbyMaturityField";
+import type { Bank, DepositWithBank } from "../types";
 
 export interface DepositFormFieldsProps {
   isEditing: boolean;
@@ -30,6 +31,10 @@ export interface DepositFormFieldsProps {
   recentAmountSuggestions: number[];
   recentRateSuggestions: number[];
   recentPeriodSuggestions: PeriodSuggestion[];
+  deposits: DepositWithBank[];
+  depositsStatus: NearbyMaturityStatus;
+  /** The row being edited, which must not count as its own neighbour. */
+  excludeDepositId?: string;
 }
 
 /** All editable inputs for a deposit, excluding the submit action bar. */
@@ -58,6 +63,9 @@ export default function DepositFormFields({
   recentAmountSuggestions,
   recentRateSuggestions,
   recentPeriodSuggestions,
+  deposits,
+  depositsStatus,
+  excludeDepositId,
 }: DepositFormFieldsProps) {
   return (
     <>
@@ -143,22 +151,30 @@ export default function DepositFormFields({
         />
       )}
 
-      <Group grow>
-        <DateInput
-          label="起息日期"
-          value={startDate}
-          onChange={setStartDate}
-          valueFormat="YYYY年MM月DD日"
-          required
+      <Stack gap={6}>
+        <Group grow>
+          <DateInput
+            label="起息日期"
+            value={startDate}
+            onChange={setStartDate}
+            valueFormat="YYYY年MM月DD日"
+            required
+          />
+          <DateInput
+            label="到期日期"
+            value={endDate}
+            onChange={handleEndDateChange}
+            valueFormat="YYYY年MM月DD日"
+            required
+          />
+        </Group>
+        <NearbyMaturityField
+          endDate={endDate}
+          deposits={deposits}
+          status={depositsStatus}
+          excludeDepositId={excludeDepositId}
         />
-        <DateInput
-          label="到期日期"
-          value={endDate}
-          onChange={handleEndDateChange}
-          valueFormat="YYYY年MM月DD日"
-          required
-        />
-      </Group>
+      </Stack>
 
       <NumberInput
         label="利息收益 (HKD)"

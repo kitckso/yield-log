@@ -43,7 +43,9 @@ export default function BottomNav() {
         display: "flex",
         justifyContent: "space-around",
         alignItems: "center",
-        zIndex: 1000,
+        // Below Mantine's modal layer (200): a dialog must cover the nav, not
+        // sit underneath it.
+        zIndex: 100,
         paddingBottom: "env(safe-area-inset-bottom, 0px)",
       }}
     >
