@@ -3,7 +3,8 @@ import { Fragment } from "react";
 import dayjs from "dayjs";
 import { formatMoney } from "../lib/money";
 import {
-  NEARBY_WINDOW_DAYS,
+  NEARBY_AFTER_COUNT,
+  NEARBY_BEFORE_COUNT,
   type NearbyMaturity,
   type NearbyMaturityDay,
 } from "../lib/nearbyMaturity";
@@ -97,7 +98,7 @@ function TargetDayAnchor({ targetDate }: { targetDate: string }) {
 }
 
 /**
- * The 附近到期 popup: every Deposit maturing within one week of the form's
+ * The 附近到期 popup: the nearest Deposits maturing either side of the form's
  * 到期日期, grouped by day. Read-only on purpose — the form behind it may hold
  * unsaved input, so a row must not navigate away.
  */
@@ -120,7 +121,7 @@ export default function NearbyMaturityModal({ opened, onClose, nearby }: NearbyM
         <Stack gap={2}>
           <Text fw={600}>到期日附近存款</Text>
           <Text size="xs" c="dimmed">
-            {rangeLabel(nearby)} · ±{NEARBY_WINDOW_DAYS} 天
+            {rangeLabel(nearby)} · 前 {NEARBY_BEFORE_COUNT} 筆 / 後 {NEARBY_AFTER_COUNT} 筆
           </Text>
         </Stack>
       }

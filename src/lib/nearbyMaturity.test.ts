@@ -23,21 +23,31 @@ function deposit(overrides: Partial<DepositWithBank>): DepositWithBank {
 const TARGET = "2026-11-10";
 
 describe("buildNearbyMaturity", () => {
-  it("includes both edges of the ±7 day window", () => {
+  it("shows the nearest two deposits before and after the target", () => {
     const result = buildNearbyMaturity(
       [
-        deposit({ id: "before", end_date: "2026-11-03" }),
+        deposit({ id: "b-far", end_date: "2026-11-03" }),
+        deposit({ id: "b-near", end_date: "2026-11-09" }),
+        deposit({ id: "b-mid", end_date: "2026-11-05" }),
         deposit({ id: "target", end_date: TARGET }),
-        deposit({ id: "after", end_date: "2026-11-17" }),
+        deposit({ id: "a-near", end_date: "2026-11-12" }),
+        deposit({ id: "a-far", end_date: "2026-11-20" }),
+        deposit({ id: "a-mid", end_date: "2026-11-15" }),
       ],
       TARGET,
     );
 
-    expect(result.days.map((d) => d.date)).toEqual(["2026-11-03", "2026-11-10", "2026-11-17"]);
-    expect(result.count).toBe(3);
+    expect(result.days.map((d) => d.date)).toEqual([
+      "2026-11-05",
+      "2026-11-09",
+      "2026-11-10",
+      "2026-11-12",
+      "2026-11-15",
+    ]);
+    expect(result.count).toBe(5);
   });
 
-  it("leaves out deposits just beyond the window", () => {
+  it("keeps deposits far outside any fixed day window", () => {
     const result = buildNearbyMaturity(
       [
         deposit({ id: "before", end_date: "2026-11-02" }),
@@ -46,8 +56,18 @@ describe("buildNearbyMaturity", () => {
       TARGET,
     );
 
-    expect(result.hasAny).toBe(false);
-    expect(result.days).toEqual([]);
+    expect(result.hasAny).toBe(true);
+    expect(result.days.map((d) => d.date)).toEqual(["2026-11-02", "2026-11-18"]);
+  });
+
+  it("shows whatever exists when a side has fewer than two deposits", () => {
+    const result = buildNearbyMaturity(
+      [deposit({ id: "only-before", end_date: "2026-11-09" })],
+      TARGET,
+    );
+
+    expect(result.days.map((d) => d.date)).toEqual(["2026-11-09"]);
+    expect(result.count).toBe(1);
   });
 
   it("excludes the deposit being edited, from both the list and the totals", () => {
@@ -85,7 +105,7 @@ describe("buildNearbyMaturity", () => {
     expect(result.days[0].isTargetDay).toBe(true);
   });
 
-  it("reports the target day separately from the whole window", () => {
+  it("reports the target day separately from the whole set", () => {
     const result = buildNearbyMaturity(
       [
         deposit({ id: "same", amount: 200_000, end_date: TARGET }),
@@ -112,31 +132,41 @@ describe("buildNearbyMaturity", () => {
     expect(result.days.map((d) => d.daysFromTarget)).toEqual([-3, 4]);
   });
 
-  it("crosses a year boundary without losing the window", () => {
+  it("crosses a year boundary without losing the neighbours", () => {
     const result = buildNearbyMaturity(
       [
         deposit({ id: "before", end_date: "2026-12-28" }),
         deposit({ id: "target", end_date: "2027-01-02" }),
-        deposit({ id: "after", end_date: "2027-01-09" }),
-        deposit({ id: "outside", end_date: "2027-01-10" }),
+        deposit({ id: "after-near", end_date: "2027-01-09" }),
+        deposit({ id: "after-far", end_date: "2027-01-10" }),
       ],
       "2027-01-02",
     );
 
-    expect(result.windowStart).toBe("2026-12-26");
-    expect(result.windowEnd).toBe("2027-01-09");
-    expect(result.days.map((d) => d.date)).toEqual(["2026-12-28", "2027-01-02", "2027-01-09"]);
+    expect(result.windowStart).toBe("2026-12-28");
+    expect(result.windowEnd).toBe("2027-01-10");
+    expect(result.days.map((d) => d.date)).toEqual([
+      "2026-12-28",
+      "2027-01-02",
+      "2027-01-09",
+      "2027-01-10",
+    ]);
   });
 
-  it("accepts a caller-supplied window width", () => {
+  it("accepts caller-supplied counts per side", () => {
     const result = buildNearbyMaturity(
-      [deposit({ id: "one-month", end_date: "2026-12-09" })],
+      [
+        deposit({ id: "b1", end_date: "2026-11-08" }),
+        deposit({ id: "b2", end_date: "2026-11-09" }),
+        deposit({ id: "a1", end_date: "2026-11-12" }),
+        deposit({ id: "a2", end_date: "2026-11-13" }),
+      ],
       TARGET,
-      { windowDays: 30 },
+      { beforeCount: 1, afterCount: 1 },
     );
 
-    expect(result.count).toBe(1);
-    expect(result.windowEnd).toBe("2026-12-10");
+    expect(result.days.map((d) => d.date)).toEqual(["2026-11-09", "2026-11-12"]);
+    expect(result.count).toBe(2);
   });
 
   it("returns an empty result for an invalid target date", () => {

@@ -5,11 +5,13 @@ import type { DepositWithBank } from "../types";
 dayjs.extend(customParseFormat);
 
 /**
- * How far either side of a Maturity date the 附近到期 view reaches. Seven days
- * is one week: enough to notice clustering without turning the form into a
- * second calendar.
+ * How many Deposits either side of a Maturity date the 附近到期 view reaches.
+ * The nearest two before and the nearest two after are always shown, so the
+ * form keeps a steady "2 before · target · 2 after" shape no matter how far
+ * the closest neighbours actually are.
  */
-export const NEARBY_WINDOW_DAYS = 7;
+export const NEARBY_BEFORE_COUNT = 2;
+export const NEARBY_AFTER_COUNT = 2;
 
 /** One calendar day holding the Deposits that mature on it. */
 export interface NearbyMaturityDay {
@@ -42,7 +44,10 @@ export interface NearbyMaturity {
 export interface NearbyMaturityOptions {
   /** The Deposit being edited, which must not count as its own neighbour. */
   excludeId?: string;
-  windowDays?: number;
+  /** How many nearest Deposits to keep before the target date. */
+  beforeCount?: number;
+  /** How many nearest Deposits to keep after the target date. */
+  afterCount?: number;
 }
 
 /**
@@ -70,8 +75,8 @@ function emptyResult(targetDate: string): NearbyMaturity {
 }
 
 /**
- * The Deposits maturing within ±`windowDays` of `targetDate`, grouped by day.
- * The target date's own Deposits are included; the Deposit identified by
+ * The nearest Deposits maturing either side of `targetDate`, grouped by day.
+ * The target date's own Deposits are always included; the Deposit identified by
  * `excludeId` never is. Callers hand over the raw list and get back everything
  * the 附近到期 summary and popup need.
  */
@@ -83,18 +88,35 @@ export function buildNearbyMaturity(
   const target = calendarDay(targetDate);
   if (!target.isValid()) return emptyResult(targetDate);
 
-  const windowDays = options.windowDays ?? NEARBY_WINDOW_DAYS;
-  const windowStart = target.subtract(windowDays, "day");
-  const windowEnd = target.add(windowDays, "day");
+  const beforeCount = options.beforeCount ?? NEARBY_BEFORE_COUNT;
+  const afterCount = options.afterCount ?? NEARBY_AFTER_COUNT;
 
-  const byDate = new Map<string, DepositWithBank[]>();
+  const before: DepositWithBank[] = [];
+  const sameDay: DepositWithBank[] = [];
+  const after: DepositWithBank[] = [];
+
   deposits.forEach((deposit) => {
     if (options.excludeId && deposit.id === options.excludeId) return;
     const end = calendarDay(deposit.end_date);
     if (!end.isValid()) return;
-    if (end.isBefore(windowStart, "day") || end.isAfter(windowEnd, "day")) return;
+    if (end.isBefore(target, "day")) before.push(deposit);
+    else if (end.isAfter(target, "day")) after.push(deposit);
+    else sameDay.push(deposit);
+  });
 
-    const key = end.format("YYYY-MM-DD");
+  // Nearest first: the closest maturities are the ones worth surfacing.
+  before.sort(
+    (a, b) => calendarDay(b.end_date).diff(calendarDay(a.end_date)) || a.id.localeCompare(b.id),
+  );
+  after.sort(
+    (a, b) => calendarDay(a.end_date).diff(calendarDay(b.end_date)) || a.id.localeCompare(b.id),
+  );
+
+  const selected = [...before.slice(0, beforeCount), ...sameDay, ...after.slice(0, afterCount)];
+
+  const byDate = new Map<string, DepositWithBank[]>();
+  selected.forEach((deposit) => {
+    const key = calendarDay(deposit.end_date).format("YYYY-MM-DD");
     const existing = byDate.get(key);
     if (existing) existing.push(deposit);
     else byDate.set(key, [deposit]);
@@ -114,11 +136,13 @@ export function buildNearbyMaturity(
   }).sort((a, b) => a.date.localeCompare(b.date));
 
   const targetDay = days.find((day) => day.isTargetDay);
+  const windowStart = days.length > 0 ? days[0].date : target.format("YYYY-MM-DD");
+  const windowEnd = days.length > 0 ? days[days.length - 1].date : target.format("YYYY-MM-DD");
 
   return {
     targetDate: target.format("YYYY-MM-DD"),
-    windowStart: windowStart.format("YYYY-MM-DD"),
-    windowEnd: windowEnd.format("YYYY-MM-DD"),
+    windowStart,
+    windowEnd,
     days,
     count: days.reduce((sum, day) => sum + day.count, 0),
     totalAmount: days.reduce((sum, day) => sum + day.amount, 0),

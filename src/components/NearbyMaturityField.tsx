@@ -3,7 +3,7 @@ import { Badge, Group, Text, UnstyledButton } from "@mantine/core";
 import { IconAlertCircle, IconCalendarStats, IconChevronRight } from "@tabler/icons-react";
 import dayjs from "dayjs";
 import { formatMoney } from "../lib/money";
-import { buildNearbyMaturity, NEARBY_WINDOW_DAYS } from "../lib/nearbyMaturity";
+import { buildNearbyMaturity, type NearbyMaturity } from "../lib/nearbyMaturity";
 import NearbyMaturityModal from "./NearbyMaturityModal";
 import type { DepositWithBank } from "../types";
 
@@ -20,10 +20,20 @@ interface NearbyMaturityFieldProps {
   excludeDepositId?: string;
 }
 
+/** The span the total covers, e.g. "11月1日 – 11月20日". */
+function rangeLabel(nearby: NearbyMaturity): string {
+  const start = dayjs(nearby.windowStart);
+  const end = dayjs(nearby.windowEnd);
+  if (start.isSame(end, "day")) return start.format("M月D日");
+  const sameYear = start.year() === end.year();
+  const fmt = (day: dayjs.Dayjs) => (sameYear ? day.format("M月D日") : day.format("YYYY年M月D日"));
+  return `${fmt(start)} – ${fmt(end)}`;
+}
+
 /**
- * The 附近到期 summary under the 到期日期 field. It answers one question — how
- * much already matures in the week around this date — without turning the form
- * into a calendar. The detail lives in NearbyMaturityModal.
+ * The 附近到期 summary under the 到期日期 field. The button shows a tight ±1
+ * view (nearest before/after) with its own range and total; the popup widens to
+ * ±2 for the full picture. Read-only detail, never a calendar.
  */
 export default function NearbyMaturityField({
   endDate,
@@ -39,10 +49,22 @@ export default function NearbyMaturityField({
   // user picked instead of shifting it through UTC.
   const targetDate = endDate ? dayjs(endDate).format("YYYY-MM-DD") : null;
 
+  // The summary keeps a tight ±1 view; the popup widens to ±2 for detail.
   const nearby = useMemo(
     () =>
       targetDate
-        ? buildNearbyMaturity(deposits, targetDate, { excludeId: excludeDepositId })
+        ? {
+            summary: buildNearbyMaturity(deposits, targetDate, {
+              excludeId: excludeDepositId,
+              beforeCount: 1,
+              afterCount: 1,
+            }),
+            detail: buildNearbyMaturity(deposits, targetDate, {
+              excludeId: excludeDepositId,
+              beforeCount: 2,
+              afterCount: 2,
+            }),
+          }
         : null,
     [deposits, targetDate, excludeDepositId],
   );
@@ -65,12 +87,12 @@ export default function NearbyMaturityField({
     );
   }
 
-  if (!nearby.hasAny) {
+  if (!nearby.summary.hasAny) {
     return (
       <Group gap={6} px={4} wrap="nowrap">
         <IconCalendarStats size={14} color="var(--mantine-color-dimmed)" />
         <Text size="xs" c="dimmed">
-          附近 {NEARBY_WINDOW_DAYS} 天沒有其他到期存款
+          附近沒有其他到期存款
         </Text>
       </Group>
     );
@@ -101,16 +123,16 @@ export default function NearbyMaturityField({
             <div style={{ flex: 1, minWidth: 0 }}>
               <Group gap={6} wrap="nowrap">
                 <Text size="xs" c="dimmed" fw={500}>
-                  附近 {NEARBY_WINDOW_DAYS} 天到期
+                  附近到期存款 · {rangeLabel(nearby.summary)}
                 </Text>
-                {nearby.sameDayCount > 0 && (
+                {nearby.summary.sameDayCount > 0 && (
                   <Badge size="xs" variant="light" color="orange" radius="sm">
-                    同日 {nearby.sameDayCount} 筆
+                    同日 {nearby.summary.sameDayCount} 筆
                   </Badge>
                 )}
               </Group>
               <Text size="sm" fw={700}>
-                {nearby.count} 筆 · 合共 {formatMoney(nearby.totalAmount)}
+                合共 {formatMoney(nearby.summary.totalAmount)}
               </Text>
             </div>
           </Group>
@@ -122,7 +144,11 @@ export default function NearbyMaturityField({
         </Group>
       </UnstyledButton>
 
-      <NearbyMaturityModal opened={opened} onClose={() => setOpened(false)} nearby={nearby} />
+      <NearbyMaturityModal
+        opened={opened}
+        onClose={() => setOpened(false)}
+        nearby={nearby.detail}
+      />
     </>
   );
 }
